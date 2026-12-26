@@ -2,14 +2,15 @@
 (function () {
   'use strict';
   var A = function () { return window.MV_APP; }, E = function (s) { return A().E(s); }, $ = function (q) { return document.querySelector(q); };
-  var q = { kind: 'all', text: '', year: '', rate: '', again: false, app: false, sort: 'new' }, drill = null, open = {}, limit = 60, cur = 1, st = { year: '', ty: 'all', oy: 'all', all: { k: true }, heat: 'm' }, view = [], appIds = {};
+  var q = { kind: 'all', text: '', year: '', rate: '', again: false, app: false, sort: 'new' }, drill = null, open = {}, limit = 60, cur = 1, st = { year: '', ty: 'all', oy: 'all', all: { k: true }, heat: 'm' }, view = [], appIds = {}, pick = null;
+  var wide = window.matchMedia('(min-width: 1000px) and (min-height: 600px) and (pointer: coarse)');   // 아이패드 가로
   var MON = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
   function opt(v, t, sel) { return '<option value="' + v + '"' + (String(v) === String(sel) ? ' selected' : '') + '>' + t + '</option>'; }
   function empty(m) { return '<div class="card"><p class="empty">' + m + '</p></div>'; }
   function wait() { return empty(A().connected() ? '엑셀을 읽는 중입니다…' : '원드라이브에 연결하면 여기에 나옵니다.'); }
   var seenLib = null;
   function markApp(lib) {   // 앱으로 적은 기록 찾기
-    if (lib !== seenLib) { seenLib = lib; open = {}; }
+    if (lib !== seenLib) { seenLib = lib; open = {}; pick = null; }
     var by = {}; appIds = {}; A().journal().forEach(function (r) { (by[r.date] = by[r.date] || []).push(r); });
     lib.forEach(function (e) { (by[e.d] || []).forEach(function (r) { if (MV.titleKey(r.title) === MV.titleKey(e.t) && MV.sq(r.theater || r.via) === MV.sq(e.p)) appIds[e.i] = r.id; }); });
   }
@@ -18,13 +19,13 @@
   function frame() {
     var N = A().data(); if (!N) { $('#list').innerHTML = wait(); return; }
     var ys = {}; N.lib.forEach(function (e) { ys[e.yy] = 1; });
-    $('#list').innerHTML = '<div id="ldrill"></div><div class="seg">' + [['all', '통합'], ['t', '극장'], ['o', 'OTT']].map(function (a) { return '<button data-k="' + a[0] + '" class="' + (q.kind === a[0] ? 'on' : '') + '" aria-pressed="' + (q.kind === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div>' +
+    $('#list').innerHTML = '<div class="duo"><div><div id="ldrill"></div><div class="seg">' + [['all', '통합'], ['t', '극장'], ['o', 'OTT']].map(function (a) { return '<button data-k="' + a[0] + '" class="' + (q.kind === a[0] ? 'on' : '') + '" aria-pressed="' + (q.kind === a[0]) + '">' + a[1] + '</button>'; }).join('') + '</div>' +
       '<input class="in" id="lq" type="search" style="margin-top:10px" placeholder="제목, 극장, 동행, 단평에서 찾기" aria-label="목록에서 찾기" value="' + E(q.text) + '">' +
       '<div class="bar2"><select id="ly" aria-label="연도">' + opt('', '모든 연도', q.year) + Object.keys(ys).sort().reverse().map(function (y) { return opt(y, y + '년', q.year); }).join('') + '</select>' +
       '<select id="lr" aria-label="별점">' + opt('', '모든 별점', q.rate) + [5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map(function (n) { return opt(n, '★ ' + n.toFixed(1), q.rate); }).join('') + opt('none', '별점 없음', q.rate) + '</select>' +
       '<select id="ls" aria-label="정렬">' + opt('new', '최신순', q.sort) + opt('old', '오래된순', q.sort) + opt('rate', '별점순', q.sort) + '</select>' +
       '<button class="chip' + (q.again ? ' on' : '') + '" data-f="again" aria-pressed="' + q.again + '">재감상</button><button class="chip' + (q.app ? ' on' : '') + '" data-f="app" aria-pressed="' + q.app + '">앱으로 적은 것</button></div>' +
-      '<div class="cnt" id="lcnt"></div><div class="card" id="lrows"></div>';
+      '<div class="cnt" id="lcnt"></div><div class="card" id="lrows"></div></div>' + (wide.matches ? '<aside id="lpane" aria-label="고른 영화" aria-live="polite"></aside>' : '') + '</div>';
     list();
   }
   function calc() {
@@ -35,27 +36,37 @@
     var up = function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : a.i - b.i; };
     view.sort(q.sort === 'old' ? up : q.sort === 'rate' ? function (a, b) { return (b.r || 0) - (a.r || 0) || up(b, a); } : function (a, b) { return up(b, a); });
   }
+  function badge(e) { return '<span class="kd ' + e.k + '">' + (e.k === 't' ? '극장' : 'OTT') + '</span>'; }
+  function where(e) { return e.d.replace(/-/g, '.') + ' ' + MV.DOW[MV.dowIdx(e.d)] + ' · ' + E(e.p); }
+  function pane() {   // 아이패드 가로: 고른 영화를 오른쪽에
+    var p = $('#lpane'); if (!p) return; var e = view.filter(function (x) { return x.i === pick; })[0] || view[0]; pick = e ? e.i : null;
+    p.innerHTML = e ? '<div>' + badge(e) + '<small style="color:var(--sub)">' + (q.kind === 'all' ? e.na : e.no) + '</small>' + (appIds[e.i] !== undefined ? '<span class="tag app">앱</span>' : '') + (e.a ? '<span class="tag">재감상</span>' : '') + '</div><h2>' + E(e.t) + '</h2><div class="sb">' + where(e) + '</div>' + (e.r ? '<div class="rt">★ ' + e.r.toFixed(1) + '</div>' : '') + detail(e) : '<p class="empty">맞는 영화가 없습니다.</p>'; p.scrollTop = 0;
+    document.querySelectorAll('#lrows .mv').forEach(function (r) { var b = r.firstChild, on = +b.dataset.i === pick; r.classList.toggle('sel', on); b.removeAttribute('aria-expanded'); b.setAttribute('aria-pressed', on); });
+  }
   function row(e) {
-    var ap = appIds[e.i], o = open[e.i], who = e.k === 't' ? e.who.join(', ') : '';
-    var h = '<div class="mv"><button data-i="' + e.i + '" aria-expanded="' + !!o + '"><span class="no">' + (q.kind === 'all' ? e.na : e.no) + '</span><span class="tx"><span class="a"><span>' + (q.kind === 'all' ? '<span class="kd ' + e.k + '">' + (e.k === 't' ? '극장' : 'OTT') + '</span>' : '') + E(e.t) + (ap !== undefined ? '<span class="tag app">앱</span>' : '') + (e.a ? '<span class="tag">재감상</span>' : '') + '</span><em>' + (e.r ? '<i>★</i> ' + e.r.toFixed(1) : '') + '</em></span><span class="b">' + e.d.replace(/-/g, '.') + ' ' + MV.DOW[MV.dowIdx(e.d)] + ' · ' + E(e.p) + '</span></span></button>';
-    if (!o) return h + '</div>';
-    var d = [['시간', e.tm], ['동행', who], ['개봉년도', e.y || '']].filter(function (x) { return x[1]; });
-    return h + '<div class="det"><dl>' + d.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + E(x[1]) + '</dd>'; }).join('') + '</dl>' + (e.rv ? '<p>' + E(e.rv) + '</p>' : '<p><small>단평이 없습니다.</small></p>') + (e.br || e.bv ? '<small>' + (e.br && e.bv ? '별점과 단평은' : e.br ? '별점은' : '단평은') + ' 역사관에서 가져와 보여줍니다.</small>' : '') + (ap !== undefined ? '<div><button class="chip" data-edit="' + E(ap) + '">고치기</button></div>' : '') + '</div></div>';
+    var ap = appIds[e.i], o = open[e.i] && !wide.matches;
+    var h = '<div class="mv"><button data-i="' + e.i + '" aria-expanded="' + !!o + '"><span class="no">' + (q.kind === 'all' ? e.na : e.no) + '</span><span class="tx"><span class="a"><span>' + (q.kind === 'all' ? badge(e) : '') + E(e.t) + (ap !== undefined ? '<span class="tag app">앱</span>' : '') + (e.a ? '<span class="tag">재감상</span>' : '') + '</span><em>' + (e.r ? '<i>★</i> ' + e.r.toFixed(1) : '') + '</em></span><span class="b">' + where(e) + '</span></span></button>';
+    return h + (o ? detail(e) : '') + '</div>';
+  }
+  function detail(e) {
+    var ap = appIds[e.i], who = e.k === 't' ? e.who.join(', ') : '', d = [['시간', e.tm], ['동행', who], ['개봉년도', e.y || '']].filter(function (x) { return x[1]; });
+    return '<div class="det"><dl>' + d.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + E(x[1]) + '</dd>'; }).join('') + '</dl>' + (e.rv ? '<p>' + E(e.rv) + '</p>' : '<p><small>단평이 없습니다.</small></p>') + (e.br || e.bv ? '<small>' + (e.br && e.bv ? '별점과 단평은' : e.br ? '별점은' : '단평은') + ' 역사관에서 가져와 보여줍니다.</small>' : '') + (ap !== undefined ? '<div><button class="chip" data-edit="' + E(ap) + '">고치기</button></div>' : '') + '</div>';
   }
   function list() {
     calc(); if ($('#lnote')) $('#lnote').remove(); var rs = view.filter(function (e) { return e.r; }), avg = rs.reduce(function (a, e) { return a + e.r; }, 0) / (rs.length || 1);
     $('#ldrill').innerHTML = drill ? '<div class="drill"><span>' + E(drill.label) + '</span><button data-d="back">통계로</button><button data-d="x">전체 목록</button></div>' : '';
     $('#lcnt').innerHTML = '<span>' + view.length.toLocaleString() + '편' + (rs.length ? ' · 평균 별점 ' + avg.toFixed(2) : '') + '</span><button data-d="reload" style="color:var(--sub)">다시 읽기</button>';
     if (q.rate === 'none') $('#lcnt').insertAdjacentHTML('afterend', '<p class="hint" id="lnote" style="padding:0 4px 8px">' + (A().data().dbOk ? '일지와 역사관 양쪽에 별점이 없는 영화입니다.' : '역사관 데이터를 아직 못 읽었습니다. 「다시 읽기」를 눌러 주세요.') + '</p>');
-    if (!view.length) { $('#lrows').innerHTML = '<p class="empty">맞는 영화가 없습니다.</p>'; return; }
+    if (!view.length) { $('#lrows').innerHTML = '<p class="empty">맞는 영화가 없습니다.</p>'; pane(); return; }
     var last = '', by = {}; if (q.sort !== 'rate') view.forEach(function (e) { var m = e.d.slice(0, 7); by[m] = (by[m] || 0) + 1; });
-    $('#lrows').innerHTML = view.slice(0, limit).map(function (e) { var m = e.d.slice(0, 7), h = ''; if (q.sort !== 'rate' && m !== last) { last = m; h = '<div class="mh">' + m.slice(0, 4) + '년 ' + +m.slice(5) + '월 · ' + by[m] + '편</div>'; } return h + row(e); }).join('') + (view.length > limit ? '<button class="more" id="lmore">더 보기</button>' : '');
+    $('#lrows').innerHTML = view.slice(0, limit).map(function (e) { var m = e.d.slice(0, 7), h = ''; if (q.sort !== 'rate' && m !== last) { last = m; h = '<div class="mh">' + m.slice(0, 4) + '년 ' + +m.slice(5) + '월 · ' + by[m] + '편</div>'; } return h + row(e); }).join('') + (view.length > limit ? '<button class="more" id="lmore">더 보기</button>' : ''); pane();
     var mo = $('#lmore'); if (mo && 'IntersectionObserver' in window) { var io = new IntersectionObserver(function (x) { if (x[0].isIntersecting) { io.disconnect(); limit += 80; list(); } }, { rootMargin: '500px' }); io.observe(mo); }
   }
   $('#list').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return; var d = b.dataset;
     if (d.edit) { open = {}; return A().edit(d.edit); }
-    if (d.i) { open[d.i] = !open[d.i]; var n = A().data().lib[+d.i]; b.parentNode.outerHTML = row(n); return; }
+    if (d.i && wide.matches) { pick = +d.i; return pane(); }
+    if (d.i) { open[d.i] = !open[d.i]; if (open[d.i]) pick = +d.i; var n = A().data().lib[+d.i]; b.parentNode.outerHTML = row(n); return; }
     if (d.k) { q.kind = d.k; limit = 60; return frame(); }
     if (d.f) { q[d.f] = !q[d.f]; limit = 60; return frame(); }
     if (d.d === 'back') { drill = null; return A().tab(3); } if (d.d === 'x') { drill = null; q.kind = 'all'; limit = 60; return frame(); }
@@ -63,7 +74,7 @@
   });
   $('#list').addEventListener('input', function (e) { if (e.target.id === 'lq') { q.text = e.target.value; limit = 60; list(); } });
   $('#list').addEventListener('change', function (e) { var m = { ly: 'year', lr: 'rate', ls: 'sort' }[e.target.id]; if (m) { q[m] = e.target.value; limit = 60; list(); } });
-  function go(label, test, kind) { drill = { label: label, test: test }; q = { kind: kind || 't', text: '', year: '', rate: '', again: false, app: false, sort: 'new' }; limit = 60; open = {}; A().tab(2); }
+  function go(label, test, kind) { drill = { label: label, test: test }; q = { kind: kind || 't', text: '', year: '', rate: '', again: false, app: false, sort: 'new' }; limit = 60; open = {}; pick = null; A().tab(2); }
 
   /* ── 통계 위쪽 바로가기 ── */
   var JUMP = [['y', '연도'], ['m', '월·요일'], ['h', '한눈에'], ['t', '시간'], ['th', '극장'], ['who', '동행'], ['k', '종류'], ['o', 'OTT']], held = null;
@@ -107,7 +118,7 @@
   /* ── 통계 (영화영화영화의 숫자) ── */
   function hbar(name, v, max, act) { return '<button class="hb" data-s="' + E(act) + '" title="' + E(name) + ' ' + v + '편"><span class="n">' + E(name) + '</span><span><i style="width:' + Math.max(0, v / max * 100) + '%"></i></span><span class="v">' + v + '</span></button>'; }
   function top(id, title, rows, act, lw) {
-    var all = st.all[id], lim = id === 'y' && window.innerWidth >= 860 ? 21 : 10, a = all ? rows : rows.slice(0, lim), max = Math.max.apply(null, rows.map(function (x) { return x[1]; }).concat(1));
+    var all = st.all[id], lim = id === 'y' && window.innerWidth >= 700 ? 21 : 10, a = all ? rows : rows.slice(0, lim), max = Math.max.apply(null, rows.map(function (x) { return x[1]; }).concat(1));
     return '<div class="sec" id="s-' + id + '" style="--lw:' + lw + '"><h2>' + title + '</h2><div style="margin-top:8px">' + a.map(function (x) { return hbar(x[0], x[1], max, act + '|' + x[0]); }).join('') + '</div>' + (rows.length > lim ? '<button class="more" data-all="' + id + '">' + (all ? '접기' : '전체 ' + rows.length + '곳 보기'.replace('곳', id === 'th' ? '곳' : id === 'who' ? '명' : '년')) + '</button>' : '') + '</div>';
   }
   function vbar(lab, v, act) { var max = Math.max.apply(null, v.concat(1)); return '<div class="vb">' + v.map(function (n, i) { return '<button data-s="' + act + '|' + i + '" title="' + lab[i] + ' ' + n + '편" aria-label="' + lab[i] + ' ' + n + '편"><b>' + (n || '') + '</b><i style="height:' + (n ? Math.max(2, n / max * 104) : 0) + 'px"></i><span>' + lab[i] + '</span></button>'; }).join('') + '</div>'; }
@@ -169,9 +180,12 @@
     else { var n = s.slice(p[0].length + 1); if (p[0] === 'th') go(n, function (x) { return x.b === n; }); else go(n === '혼자' ? '혼자 본 영화' : n + ' 함께', function (x) { return x.who.indexOf(n) >= 0; }); }
   });
 
+  var turn = function () { if (!wide.matches && pick !== null) open[pick] = true; if (!$('#list').hidden && A().data()) frame(); };   // 아이패드를 돌려도 보던 영화 그대로
+  if (wide.addEventListener) wide.addEventListener('change', turn); else wide.addListener(turn);
+
   window.MV_VIEW = { hourOf: hourOf,
     show: function (n) { cur = n; if (A().data()) markApp(A().data().lib); if (n === 2) frame(); else { stat(); if (st.at) { var y = st.at; st.at = 0; setTimeout(function () { window.scrollTo(0, y); }, 0); } } },
     update: function () { if (!window.MV_APP || !A().data()) return; markApp(A().data().lib); if (!$('#list').hidden) { if ($('#lq') && document.activeElement === $('#lq')) list(); else frame(); } if (!$('#stat').hidden) stat(); },
-    reset: function () { drill = null; q = { kind: 'all', text: '', year: '', rate: '', again: false, app: false, sort: 'new' }; open = {}; limit = 60; }
+    reset: function () { drill = null; q = { kind: 'all', text: '', year: '', rate: '', again: false, app: false, sort: 'new' }; open = {}; limit = 60; pick = null; }
   };
 })();
