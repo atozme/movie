@@ -155,7 +155,9 @@
       if (q) { T[q] = T[q] || { n: 0, w: 0, name: full }; T[q].n++; T[q].w += r[0] >= first ? 3 : 1; }
     });
     bn.forEach(function (n) { if (!T[MV.sq(n)]) T[MV.sq(n)] = { n: 0, w: 0, name: n }; });
-    lib = lib.concat(homes); lib.forEach(function (e, i) { e.i = i; e.yy = e.d.slice(0, 4); e.f = MV.sq([e.t, e.p, e.wt || '', e.rv].join(' ')); });
+    lib = lib.concat(homes); homes.slice().sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; }).forEach(function (e, i) { e.no = i + 1; });   // OTT 번호: 오래된 것부터
+    lib.slice().sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; }).forEach(function (e, i) { e.na = i + 1; });   // 통합 번호
+    lib.forEach(function (e, i) { e.i = i; e.yy = e.d.slice(0, 4); e.f = MV.sq([e.t, e.p, e.wt || '', e.rv].join(' ')); });
     var vals = function (o) { return Object.keys(o).map(function (q) { return o[q]; }); };
     return { theaters: vals(T).sort(function (a, b) { return b.w - a.w; }), who: st.who.filter(function (x) { return x[0] !== '혼자'; }).map(function (x) { return { name: x[0], n: x[1] }; }), branches: bn,
       vias: vals(V).sort(function (a, b) { return b.n - a.n; }).map(function (x) { return x.name; }), seen: seen, lib: lib, stat: st, partial: !base.length };

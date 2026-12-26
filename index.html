@@ -15,9 +15,9 @@
 <link rel="icon" href="icon-192.png">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-:root { --bg: #f7f6f3; --card: #fff; --line: #e6e3dc; --text: #222; --sub: #77736a; --faint: #bdb9b0; --accent: #c23f35; --on: #fff; --chip: #f0eee9; --star: #c98a12; --warn: #8a5a00; --warnbg: #fff4e0;
+:root { --bg: #f7f6f3; --card: #fff; --line: #e6e3dc; --text: #222; --sub: #77736a; --faint: #bdb9b0; --accent: #c23f35; --on: #fff; --chip: #f0eee9; --star: #c98a12; --warn: #8a5a00; --warnbg: #fff4e0; --kt: #8a6100; --ko: #1f62c4;
   --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); color-scheme: light dark; }
-@media (prefers-color-scheme: dark) { :root { --bg: #111; --card: #1a1a1a; --line: #2c2c2c; --text: #e6e6e6; --sub: #9a9a9a; --faint: #555; --accent: #e0655b; --on: #1a0d0b; --chip: #262626; --star: #e5b04a; --warn: #f0c46a; --warnbg: #3a2c12; } .seg button.on { background: #484848 !important; } }
+@media (prefers-color-scheme: dark) { :root { --bg: #111; --card: #1a1a1a; --line: #2c2c2c; --text: #e6e6e6; --sub: #9a9a9a; --faint: #555; --accent: #e0655b; --on: #1a0d0b; --chip: #262626; --star: #e5b04a; --warn: #f0c46a; --warnbg: #3a2c12; --kt: #d6ad5c; --ko: #72a7f7; } .seg button.on { background: #484848 !important; } }
 html, body { background: var(--bg); color: var(--text); }
 body { font: 16px/1.5 -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif; -webkit-font-smoothing: antialiased; padding: calc(var(--st) + 10px) 14px calc(var(--sb) + 84px); }
 button, input, textarea { font: inherit; color: inherit; }
@@ -93,14 +93,18 @@ textarea.in { min-height: 104px; resize: vertical; line-height: 1.6; display: bl
 .cnt { font-size: 14px; color: var(--sub); padding: 14px 4px 6px; display: flex; justify-content: space-between; gap: 10px; }
 .mh { font-size: 13.5px; font-weight: 700; color: var(--sub); padding: 16px 0 2px; border-top: 1px solid var(--line); } .mh:first-child { border-top: none; padding-top: 12px; }
 .mv { border-top: 1px solid var(--line); } .mh + .mv { border-top: none; }
-.mv > button { display: block; width: 100%; text-align: left; padding: 11px 0; }
+.mv > button { display: flex; gap: 8px; width: 100%; text-align: left; padding: 11px 0; } .mv .tx { flex: 1; min-width: 0; } .mv .no { width: 34px; flex-shrink: 0; font-size: 13px; line-height: 24px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.kd { display: inline-block; font-size: 11px; font-weight: 700; line-height: 1.5; border: 1px solid; border-radius: 6px; padding: 0 5px; margin-right: 6px; vertical-align: 2px; } .kd.t { color: var(--kt); } .kd.o { color: var(--ko); }
 .mv .a { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; } .mv .a em { font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; } .mv .a em i { color: var(--star); font-style: normal; }
 .mv .b { display: block; font-size: 13.5px; color: var(--sub); }
 .tag { display: inline-block; font-size: 11.5px; font-weight: 700; line-height: 1.5; border-radius: 6px; padding: 0 6px; margin-left: 6px; vertical-align: 1.5px; background: var(--chip); color: var(--sub); } .tag.app { background: var(--accent); color: var(--on); }
-.det { padding: 0 0 14px; font-size: 15px; } .det dl { display: grid; grid-template-columns: 72px 1fr; gap: 3px 8px; } .det dt { color: var(--sub); } .det p { white-space: pre-wrap; margin-top: 9px; line-height: 1.65; overflow-wrap: anywhere; } .det small { color: var(--sub); }
+.det { padding: 0 0 14px 42px; font-size: 15px; } .det dl { display: grid; grid-template-columns: 72px 1fr; gap: 3px 8px; } .det dt { color: var(--sub); } .det p { white-space: pre-wrap; margin-top: 9px; line-height: 1.65; overflow-wrap: anywhere; } .det small { color: var(--sub); }
 .det .chip { margin-top: 12px; }
 .drill { display: flex; align-items: center; gap: 10px; background: var(--chip); border-radius: 14px; padding: 10px 14px; margin-bottom: 12px; font-weight: 700; } .drill span { flex: 1; } .drill button { color: var(--accent); font-weight: 700; padding: 4px; white-space: nowrap; }
 /* 통계 */
+.jump { position: sticky; top: 0; z-index: 4; display: flex; gap: 2px; background: var(--bg); margin: 0 -14px 10px; padding: calc(var(--st) + 6px) 10px 6px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; } .jump::-webkit-scrollbar { display: none; }
+.jump button { flex: 1 0 auto; min-height: 40px; padding: 0 9px; border-radius: 10px; font-size: 14.5px; color: var(--sub); white-space: nowrap; } .jump button.on { background: var(--chip); color: var(--accent); font-weight: 700; }
+.ln { border-top: 1px solid var(--line); margin: 14px 0 8px; }
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .tiles button { background: var(--card); border-radius: 16px; padding: 13px 14px; text-align: left; } .tiles b { display: block; font-size: 27px; line-height: 1.2; letter-spacing: -.02em; } .tiles span { font-size: 13px; color: var(--sub); }
 .sec { background: var(--card); border-radius: 16px; padding: 16px; margin-top: 12px; } .sec > h2, .hd h2 { font-size: 17px; font-weight: 800; } .hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .hd select { min-height: 38px; border: none; border-radius: 19px; background: var(--chip); color: var(--text); font: inherit; font-size: 15px; padding: 4px 12px; }
 .sec h3 { font-size: 13.5px; color: var(--sub); margin: 18px 0 4px; }
@@ -110,7 +114,7 @@ button.hb:hover, .vb button:hover, .tiles button:hover { background: var(--chip)
 .more { width: 100%; min-height: 44px; color: var(--accent); font-weight: 700; margin-top: 4px; }
 .scr { overflow-x: auto; margin: 12px -16px 0; padding: 0 16px; } .heat { border-collapse: separate; border-spacing: 2px; font-size: 12.5px; font-variant-numeric: tabular-nums; width: 100%; } .heat th { font-weight: 600; color: var(--sub); padding: 2px; text-align: center; white-space: nowrap; } .heat td { padding: 0; text-align: center; min-width: 21px; } .heat td button { width: 100%; min-height: 32px; border-radius: 4px; padding: 0; font-size: 12.5px; } .heat td.z { color: var(--faint); } .heat .sum { font-weight: 700; }
 .kt { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; margin-top: 10px; } .kt th { color: var(--sub); font-size: 12.5px; font-weight: 600; } .kt th, .kt td { text-align: right; padding: 6px 3px; border-bottom: 1px solid var(--line); } .kt th:first-child, .kt td:first-child { text-align: left; }
-@media (min-width: 860px) { .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; } .heat td button { min-height: 28px; } .hb { min-height: 32px; } }
+@media (min-width: 860px) { .jump { margin: 0 0 12px; padding: 8px 0; justify-content: flex-start; } .jump button { flex: none; padding: 0 16px; } .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; } .heat td button { min-height: 28px; } .hb { min-height: 32px; } }
 </style>
 </head>
 <body>
@@ -181,7 +185,7 @@ button.hb:hover, .vb button:hover, .tiles button:hover { background: var(--chip)
       : '<div class="f"><label class="lb" for="via">감상방법</label><div class="chips" style="margin:0 0 9px">' + chips((N ? N.vias : []).slice(0, 9), function (a) { return a === F.via; }, 'via') + '</div><input class="in" id="via" autocomplete="off" placeholder="다른 방법 적기" value="' + E(F.via) + '"></div>') +
       '<div class="f"><div class="lb" id="rl">별점</div><div class="stars"><div class="bar" id="bar" role="slider" tabindex="0" aria-labelledby="rl" aria-valuemin="0.5" aria-valuemax="5" aria-valuenow="' + (F.rate || 0) + '">★★★★★<i id="fill">★★★★★</i></div><b id="rv"></b></div></div>' +
       '<div class="f"><label class="lb" for="review">단평<span>나중에 써도 됩니다</span></label><textarea class="in" id="review">' + E(F.review) + '</textarea></div>' +
-      '<div class="f two"><div><label class="lb" for="year">개봉연도</label><input class="in" id="year" inputmode="numeric" maxlength="4" autocomplete="off" value="' + E(F.year) + '"></div><div><div class="lb">재감상</div><button type="button" class="chip' + (F.again ? ' on' : '') + '" id="again" aria-pressed="' + F.again + '" style="min-height:44px;border-radius:10px;width:100%">다시 본 영화</button></div></div>' +
+      '<div class="f two"><div><label class="lb" for="year">개봉년도</label><input class="in" id="year" inputmode="numeric" maxlength="4" autocomplete="off" value="' + E(F.year) + '"></div><div><div class="lb">재감상</div><button type="button" class="chip' + (F.again ? ' on' : '') + '" id="again" aria-pressed="' + F.again + '" style="min-height:44px;border-radius:10px;width:100%">다시 본 영화</button></div></div>' +
       (th ? '<div class="f"><div class="lb">종류</div>' + seg([['외국영화', '외국'], ['한국영화', '한국'], ['단편묶음', '단편묶음']], F.k1, 'k1') + (F.k1 === '단편묶음' ? '' : '<div style="height:8px"></div>' + seg([['일반', '일반'], ['애니', '애니']], F.k2, 'k2')) + '</div>' : '') +
       '</div><button class="main" id="go"' + (busy ? ' disabled' : '') + '>' + (busy ? '엑셀 확인하는 중…' : '어디에 들어가는지 보기') + '</button>' +
       (editing ? '<button class="plain" data-act="remove" style="color:var(--accent)">이 기록 지우기</button>' : '<button class="plain" data-act="clear">모두 비우기</button>');
@@ -258,7 +262,7 @@ button.hb:hover, .vb button:hover, .tiles button:hover { background: var(--chip)
   function record() {
     var th = F.kind === 'theater', y = String(F.year).trim();
     var need = !F.title.trim() ? '영화명을 적어 주세요' : !/^\d{4}-\d\d-\d\d$/.test(F.date) ? '날짜를 골라 주세요' : F.date > day(0) ? '아직 오지 않은 날짜입니다' : th && !F.theater.trim() ? '극장을 골라 주세요' : !th && !F.via.trim() ? '감상방법을 골라 주세요' :
-      th && F.time && !MV.parseTime(F.time) ? '상영 시간을 다시 적어 주세요' : y && !/^(18|19|20)\d\d$/.test(y) ? '개봉연도는 네 자리로 적어 주세요' : th && !F.k1 ? '외국, 한국, 단편묶음 중에 골라 주세요' : null;
+      th && F.time && !MV.parseTime(F.time) ? '상영 시간을 다시 적어 주세요' : y && !/^(18|19|20)\d\d$/.test(y) ? '개봉년도는 네 자리로 적어 주세요' : th && !F.k1 ? '외국, 한국, 단편묶음 중에 골라 주세요' : null;
     if (need) { toast(need); return null; }
     var r = { id: editing ? editing.id : 'r' + Date.now(), at: editing ? editing.at : Date.now(), kind: F.kind, title: F.title.trim(), date: F.date, rate: F.rate, review: F.review.trim(), year: y ? +y : null, again: F.again };
     if (th) { r.theater = F.theater.trim().replace(/\s+/g, ' '); r.branch = newBranch() || (F.branch || MV.splitHall(r.theater).branch).trim(); r.time = F.time.trim(); r.who = F.who.slice(); r.k1 = F.k1; r.k2 = F.k1 === '단편묶음' ? '단편묶음' : F.k2; }
