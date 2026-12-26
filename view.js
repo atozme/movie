@@ -43,9 +43,10 @@
     return h + '<div class="det"><dl>' + d.map(function (x) { return '<dt>' + x[0] + '</dt><dd>' + E(x[1]) + '</dd>'; }).join('') + '</dl>' + (e.rv ? '<p>' + E(e.rv) + '</p>' : '<p><small>단평이 없습니다.</small></p>') + (e.br || e.bv ? '<small>' + (e.br && e.bv ? '별점과 단평은' : e.br ? '별점은' : '단평은') + ' 역사관에서 가져와 보여줍니다.</small>' : '') + (ap !== undefined ? '<div><button class="chip" data-edit="' + E(ap) + '">고치기</button></div>' : '') + '</div></div>';
   }
   function list() {
-    calc(); var rs = view.filter(function (e) { return e.r; }), avg = rs.reduce(function (a, e) { return a + e.r; }, 0) / (rs.length || 1);
+    calc(); if ($('#lnote')) $('#lnote').remove(); var rs = view.filter(function (e) { return e.r; }), avg = rs.reduce(function (a, e) { return a + e.r; }, 0) / (rs.length || 1);
     $('#ldrill').innerHTML = drill ? '<div class="drill"><span>' + E(drill.label) + '</span><button data-d="back">통계로</button><button data-d="x">전체 목록</button></div>' : '';
     $('#lcnt').innerHTML = '<span>' + view.length.toLocaleString() + '편' + (rs.length ? ' · 평균 별점 ' + avg.toFixed(2) : '') + '</span><button data-d="reload" style="color:var(--sub)">다시 읽기</button>';
+    if (q.rate === 'none') $('#lcnt').insertAdjacentHTML('afterend', '<p class="hint" id="lnote" style="padding:0 4px 8px">' + (A().data().dbOk ? '일지와 역사관 양쪽에 별점이 없는 영화입니다.' : '역사관 데이터를 아직 못 읽었습니다. 「다시 읽기」를 눌러 주세요.') + '</p>');
     if (!view.length) { $('#lrows').innerHTML = '<p class="empty">맞는 영화가 없습니다.</p>'; return; }
     var last = '', by = {}; if (q.sort !== 'rate') view.forEach(function (e) { var m = e.d.slice(0, 7); by[m] = (by[m] || 0) + 1; });
     $('#lrows').innerHTML = view.slice(0, limit).map(function (e) { var m = e.d.slice(0, 7), h = ''; if (q.sort !== 'rate' && m !== last) { last = m; h = '<div class="mh">' + m.slice(0, 4) + '년 ' + +m.slice(5) + '월 · ' + by[m] + '편</div>'; } return h + row(e); }).join('') + (view.length > limit ? '<button class="more" id="lmore">더 보기</button>' : '');
@@ -121,6 +122,6 @@
   window.MV_VIEW = {
     show: function (n) { cur = n; if (A().data()) markApp(A().data().lib); if (n === 2) frame(); else { stat(); if (st.at) { var y = st.at; st.at = 0; setTimeout(function () { window.scrollTo(0, y); }, 0); } } },
     update: function () { if (!window.MV_APP || !A().data()) return; markApp(A().data().lib); if (!$('#list').hidden) { if ($('#lq') && document.activeElement === $('#lq')) list(); else frame(); } if (!$('#stat').hidden) stat(); },
-    clearDrill: function () { drill = null; }
+    reset: function () { drill = null; q = { kind: 'all', text: '', year: '', rate: '', again: false, app: false, sort: 'new' }; open = {}; limit = 60; }
   };
 })();

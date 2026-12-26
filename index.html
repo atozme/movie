@@ -15,9 +15,9 @@
 <link rel="icon" href="icon-192.png">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-:root { --bg: #f7f6f3; --card: #fff; --line: #e6e3dc; --text: #222; --sub: #77736a; --faint: #bdb9b0; --accent: #c23f35; --on: #fff; --chip: #f0eee9; --star: #c98a12; --warn: #8a5a00; --warnbg: #fff4e0; --kt: #8a6100; --ko: #1f62c4;
+:root { --bg: #f7f6f3; --card: #fff; --line: #e6e3dc; --text: #222; --sub: #77736a; --faint: #bdb9b0; --accent: #2563c9; --red: #c23f35; --app: #1b7a50; --on: #fff; --chip: #f0eee9; --star: #c98a12; --warn: #8a5a00; --warnbg: #fff4e0; --kt: #8a6100; --ko: #1f62c4;
   --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); color-scheme: light dark; }
-@media (prefers-color-scheme: dark) { :root { --bg: #111; --card: #1a1a1a; --line: #2c2c2c; --text: #e6e6e6; --sub: #9a9a9a; --faint: #555; --accent: #e0655b; --on: #1a0d0b; --chip: #262626; --star: #e5b04a; --warn: #f0c46a; --warnbg: #3a2c12; --kt: #d6ad5c; --ko: #72a7f7; } .seg button.on { background: #484848 !important; } }
+@media (prefers-color-scheme: dark) { :root { --bg: #111; --card: #1a1a1a; --line: #2c2c2c; --text: #e6e6e6; --sub: #9a9a9a; --faint: #555; --accent: #6ba0f5; --on: #08152b; --red: #e8776d; --app: #58c492; --chip: #262626; --star: #e5b04a; --warn: #f0c46a; --warnbg: #3a2c12; --kt: #d6ad5c; --ko: #72a7f7; } .seg button.on { background: #484848 !important; } }
 html, body { background: var(--bg); color: var(--text); }
 body { font: 16px/1.5 -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif; -webkit-font-smoothing: antialiased; padding: calc(var(--st) + 10px) 14px calc(var(--sb) + 84px); }
 button, input, textarea { font: inherit; color: inherit; }
@@ -97,7 +97,7 @@ textarea.in { min-height: 104px; resize: vertical; line-height: 1.6; display: bl
 .kd { display: inline-block; font-size: 11px; font-weight: 700; line-height: 1.5; border: 1px solid; border-radius: 6px; padding: 0 5px; margin-right: 6px; vertical-align: 2px; } .kd.t { color: var(--kt); } .kd.o { color: var(--ko); }
 .mv .a { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; } .mv .a em { font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; } .mv .a em i { color: var(--star); font-style: normal; }
 .mv .b { display: block; font-size: 13.5px; color: var(--sub); }
-.tag { display: inline-block; font-size: 11.5px; font-weight: 700; line-height: 1.5; border-radius: 6px; padding: 0 6px; margin-left: 6px; vertical-align: 1.5px; background: var(--chip); color: var(--sub); } .tag.app { background: var(--accent); color: var(--on); }
+.tag { display: inline-block; font-size: 11.5px; font-weight: 700; line-height: 1.5; border-radius: 6px; padding: 0 6px; margin-left: 6px; vertical-align: 1.5px; background: var(--chip); color: var(--sub); } .tag.app { background: var(--app); color: var(--on); }
 .det { padding: 0 0 14px 42px; font-size: 15px; } .det dl { display: grid; grid-template-columns: 72px 1fr; gap: 3px 8px; } .det dt { color: var(--sub); } .det p { white-space: pre-wrap; margin-top: 9px; line-height: 1.65; overflow-wrap: anywhere; } .det small { color: var(--sub); }
 .det .chip { margin-top: 12px; }
 .drill { display: flex; align-items: center; gap: 10px; background: var(--chip); border-radius: 14px; padding: 10px 14px; margin-bottom: 12px; font-weight: 700; } .drill span { flex: 1; } .drill button { color: var(--accent); font-weight: 700; padding: 4px; white-space: nowrap; }
@@ -188,7 +188,7 @@ button.hb:hover, .vb button:hover, .tiles button:hover { background: var(--chip)
       '<div class="f two"><div><label class="lb" for="year">개봉년도</label><input class="in" id="year" inputmode="numeric" maxlength="4" autocomplete="off" value="' + E(F.year) + '"></div><div><div class="lb">재감상</div><button type="button" class="chip' + (F.again ? ' on' : '') + '" id="again" aria-pressed="' + F.again + '" style="min-height:44px;border-radius:10px;width:100%">다시 본 영화</button></div></div>' +
       (th ? '<div class="f"><div class="lb">종류</div>' + seg([['외국영화', '외국'], ['한국영화', '한국'], ['단편묶음', '단편묶음']], F.k1, 'k1') + (F.k1 === '단편묶음' ? '' : '<div style="height:8px"></div>' + seg([['일반', '일반'], ['애니', '애니']], F.k2, 'k2')) + '</div>' : '') +
       '</div><button class="main" id="go"' + (busy ? ' disabled' : '') + '>' + (busy ? '엑셀 확인하는 중…' : '어디에 들어가는지 보기') + '</button>' +
-      (editing ? '<button class="plain" data-act="remove" style="color:var(--accent)">이 기록 지우기</button>' : '<button class="plain" data-act="clear">모두 비우기</button>');
+      (editing ? '<button class="plain" data-act="remove" style="color:var(--red)">이 기록 지우기</button>' : '<button class="plain" data-act="clear">모두 비우기</button>');
     stars(); hints();
   }
   function stars() { $('#fill').style.width = (F.rate || 0) * 20 + '%'; $('#rv').textContent = F.rate ? F.rate.toFixed(1) : ''; $('#bar').setAttribute('aria-valuenow', F.rate || 0); }
@@ -290,7 +290,7 @@ button.hb:hover, .vb button:hover, .tiles button:hover { background: var(--chip)
     if (n && i.log) { var t = MV.parseTime(n.time); h += '<h3>' + E(i.log.name) + '</h3><p>' + i.log.no + '번 · ' + MV.logDate(n.date) + ' · ' + E(n.theater) + ' · ' + E(n.who.join(', ') || '혼자') + (t ? ' · ' + t.h + '시' + (t.m ? ' ' + t.m + '분' : '') : '') + ' · 별점 ' + (n.rate ? n.rate.toFixed(1) : '없음') + '</p>' + (n.review ? '<p class="hint" style="white-space:pre-wrap">' + E(n.review) + '</p>' : '') + (i.log.pushed ? '<p class="hint">날짜 순서대로 끼워 넣어 뒤의 ' + i.log.pushed + '편은 번호가 하나씩 밀립니다.</p>' : ''); }
     if (n) h += '<h3>' + E(i.list.name) + (i.created ? ' (새로 만듦)' : '') + '</h3><p>' + MV.listDate(n.date) + ' · ' + (n.year || '연도 없음') + ' · ' + E(n.theater || n.via) + ' · 별점 ' + (n.rate ? n.rate.toFixed(1) : '없음') + (n.again ? ' · 재감상 *' : '') + '</p>' + (n.kind === 'home' && n.review ? '<p class="hint" style="white-space:pre-wrap">' + E(n.review) + '</p>' : '');
     if (i.stat.length || i.years.length) h += '<h3>영화영화영화' + (i.total ? ' · 모두 ' + i.total + '편' : '') + '</h3>' + (i.years.length ? '<p class="hint" style="margin:0 0 6px">' + i.years.join(', ') + '년 줄을 표마다 새로 만듭니다.</p>' : '') + '<table class="st">' + i.stat.map(function (c) { return '<tr><td>' + E(c.what) + (c.isNew ? ' <small style="color:var(--sub)">새 줄</small>' : '') + '</td><td>' + c.from + ' → <b>' + c.to + '</b></td></tr>'; }).join('') + '</table>';
-    layer(h + '<button class="main" data-x="ok">' + (n ? '저장하기' : '지우기') + '</button><button class="plain" data-x="close">돌아가서 고치기</button>');
+    layer(h + '<button class="main" data-x="ok"' + (n ? '' : ' style="background:var(--red)"') + '>' + (n ? '저장하기' : '지우기') + '</button><button class="plain" data-x="close">돌아가서 고치기</button>');
     $('#layer').onclick = async function (e) {
       var b = e.target.closest('[data-x]'); if (!b || b.disabled) return;
       if (b.dataset.x === 'close') return layer('');
@@ -326,7 +326,7 @@ button.hb:hover, .vb button:hover, .tiles button:hover { background: var(--chip)
     [1, 2, 3].forEach(function (i) { $('#t' + i).classList.toggle('on', i === n); $('#t' + i).setAttribute('aria-current', i === n ? 'page' : 'false'); });
     if (n > 1) window.MV_VIEW.show(n); window.scrollTo(0, 0);
   }
-  [1, 2, 3].forEach(function (i) { $('#t' + i).onclick = function () { if (i === 2) window.MV_VIEW.clearDrill(); tab(i); }; });
+  [1, 2, 3].forEach(function (i) { $('#t' + i).onclick = function () { if (i === 2) window.MV_VIEW.reset(); tab(i); }; });
   window.MV_APP = { E: E, data: function () { return N; }, journal: function () { return J; }, connected: function () { return D.connected(); }, edit: edit, tab: tab, reload: function () { toast('엑셀을 다시 읽습니다'); return names(true); } };
 
   /* ── 연결과 대기 목록 ── */
@@ -354,7 +354,7 @@ button.hb:hover, .vb button:hover, .tiles button:hover { background: var(--chip)
     reading = (async function () {
       try {
         var n = await S.loadFiles(C, force); if (n !== C || !N) use(n);
-        if (!C.db) { try { use(await S.loadDb(C)); } catch (e) { if (e.message === 'LOGIN_REQUIRED') throw e; } }   // 빈 별점 채우기. 안 되면 다음에
+        if (!C.db || !C.db.length) { try { use(await S.loadDb(C)); } catch (e) { if (e.message === 'LOGIN_REQUIRED') throw e; } }   // 빈 별점 채우기. 안 되면 다음에
       } catch (e) { if (e.message === 'LOGIN_REQUIRED') banners(); else if (e.message !== 'OFFLINE') banners(say(e)); else if (force) toast(say(e)); }
       reading = null;
     })(); return reading;

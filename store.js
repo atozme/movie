@@ -101,7 +101,7 @@
   async function pullStat(id) { return MV.readStat(await open((await D.read(id)).buf)); }
   function stars(v) { v = String(v || ''); var n = parseFloat(v); if (!isNaN(n)) return n > 0 && n <= 5 ? n : null; n = (v.match(/★/g) || []).length + (v.match(/☆|½/g) || []).length * 0.5; return n || null; }
   async function pullDb() {
-    var j = await D.readJson(CFG.HISTORY_DB), o = []; if (!j) return o;
+    var j = await D.readJson(CFG.HISTORY_DB), o = []; if (!j) return null;
     Object.keys(j).sort().forEach(function (d) { (j[d].movies || []).forEach(function (m) { o.push([0, d, String(m.title || '').trim(), m.theater || '', m.people || '', m.time || null, stars(m.rating), m.review || '']); }); });
     return o;
   }
@@ -160,7 +160,7 @@
     lib.forEach(function (e, i) { e.i = i; e.yy = e.d.slice(0, 4); e.f = MV.sq([e.t, e.p, e.wt || '', e.rv].join(' ')); });
     var vals = function (o) { return Object.keys(o).map(function (q) { return o[q]; }); };
     return { theaters: vals(T).sort(function (a, b) { return b.w - a.w; }), who: st.who.filter(function (x) { return x[0] !== '혼자'; }).map(function (x) { return { name: x[0], n: x[1] }; }), branches: bn,
-      vias: vals(V).sort(function (a, b) { return b.n - a.n; }).map(function (x) { return x.name; }), seen: seen, lib: lib, stat: st, partial: !base.length };
+      vias: vals(V).sort(function (a, b) { return b.n - a.n; }).map(function (x) { return x.name; }), seen: seen, lib: lib, stat: st, partial: !base.length, dbOk: !!(C.db && C.db.length) };
   }
   window.MV_STORE = { plan: plan, commit: commit, journal: journal, saveJournal: saveJournal, loadFiles: loadFiles, loadDb: loadDb, build: build };
 })();
