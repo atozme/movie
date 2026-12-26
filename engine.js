@@ -383,7 +383,38 @@
     return best;
   }
 
-  root.MV = { Book: Book, sq: sq, titleKey: titleKey, parseTime: parseTime, dowIdx: dowIdx, DOW: DOW, parts: parts, logDate: logDate, listDate: listDate, parseLogDate: parseLogDate,
+  /* 옛 일지의 다른 표기까지 극장 표 이름으로 맞춤 */
+  var OLD = [[/삼성동.*메가박스|코엑스/, '코엑스 메가박스'], [/키넥스/, '부평 키넥스파이브'], [/부평역사/, '롯데시네마 부평역사점'], [/수원역/, '롯데시네마 수원역'], [/신중동|롯데시네마부천|부천롯데/, '롯데시네마 부천 (신중동)'], [/영등포롯데/, '롯데시네마 영등포'], [/스타필드/, '부천스타필드시티 메가박스'], [/아트나인/, '사당 아트나인'], [/쉐프/, '압구정 씨네 드 쉐프'], [/허리우드|^인사동$/, '인사동 허리우드'], [/만화박물관/, '한국만화박물관'], [/씨네코어/, '종로3가 씨네코어'], [/용산/, '용산 CGV'], [/^대학로$|동숭/, '대학로 동숭아트센터'], [/^부천시청$/, '부천시청 어울마당']];
+  function branchOf(theater, list) {
+    var t = String(theater || '').replace(/GCV|CVG/g, 'CGV'), b = matchBranch(t, list), k = sq(t); if (b || !k) return b;
+    for (var i = 0; i < OLD.length; i++) if (OLD[i][0].test(k) && list.indexOf(OLD[i][1]) >= 0) return OLD[i][1];
+    var best = null; list.forEach(function (n) { var q = sq(n); if (!best && (q.indexOf(k) >= 0 || k.indexOf(q) >= 0)) best = n; });
+    return best;
+  }
+  function whoOf(s, list) {
+    var by = {}; list.forEach(function (n) { by[sq(n)] = n; });
+    return String(s || '혼자').split(/[,\/]/).map(function (x) { return x.trim(); }).filter(Boolean).map(function (x) {
+      var k = sq(x); if (by[k]) return by[k];
+      var c = Object.keys(by).filter(function (q) { return /^[A-Z]+$/.test(q) && k.slice(-q.length) === q || q.length > 6 && q.slice(0, 6) === k.slice(0, 6); })[0];
+      return c ? by[c] : x;
+    });
+  }
+  /* 영화영화영화의 표를 화면용으로 읽기 */
+  function readStat(b) {
+    var t = yearTables(b), o = { y: {}, who: null, th: null, total: 0 }, i, c;
+    var cols = function (x, a, w) { return a.map(function (n) { return headCol(b, x.head, x.c + 1, n, x.c + w); }); };
+    var cd = cols(t[0], DOW.split(''), 7), cm = cols(t[1], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (n) { return n + '월'; }), 14), k1 = cols(t[2], ['외국영화', '한국영화', '단편묶음'], 3);
+    var k2 = ['일반', '애니', '단편묶음'].map(function (n) { return headCol(b, t[2].head, t[2].c + 6, n, t[2].c + 8); });
+    var num = function (r, a) { return a.map(function (q) { return Number(b.get(r, q)) || 0; }); };
+    for (i = 0; i < t[0].sum - t[0].first; i++) {
+      var y = yearOf(b.get(t[0].first + i, t[0].c)), m = String(b.get(t[1].first + i, t[1].c)); if (!y) continue;
+      o.y[y] = { d: num(t[0].first + i, cd), m: num(t[1].first + i, cm), k1: num(t[2].first + i, k1), k2: num(t[2].first + i, k2), age: Number(b.get(t[1].first + i, t[1].c + 1)) || null, memo: (m.match(/^\d{4}\s*(.*)$/) || [])[1] || '' };
+    }
+    o.who = names(b, T_WHO).map(function (x) { return [x.name, x.n]; }); o.th = names(b, T_TH).map(function (x) { return [x.name, x.n]; }); o.total = statTotal(b);
+    return o;
+  }
+
+  root.MV = { branchOf: branchOf, whoOf: whoOf, readStat: readStat, Book: Book, sq: sq, titleKey: titleKey, parseTime: parseTime, dowIdx: dowIdx, DOW: DOW, parts: parts, logDate: logDate, listDate: listDate, parseLogDate: parseLogDate,
     logCols: logCols, logLast: logLast, logAdd: logAdd, logDel: logDel, logFind: logFind, listCols: listCols, listLast: listLast, listAdd: listAdd, listDel: listDel, listFind: listFind, listNewYear: listNewYear,
     statApply: statApply, statTotal: statTotal, names: names, T_WHO: T_WHO, T_TH: T_TH, splitHall: splitHall, matchBranch: matchBranch, md: md };
 })(typeof window !== 'undefined' ? window : globalThis);

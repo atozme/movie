@@ -81,34 +81,84 @@
     await D.writePath(JFILE, new TextEncoder().encode(JSON.stringify(j, null, 1)), 'application/json'); return j;
   }
 
-  /* 자동완성에 쓸 이름들: 일지, 리스트, 통계표에서 읽음 */
-  async function loadNames(cache) {
-    var loc = await locate(), o = { theaters: {}, who: [], branches: [], vias: {}, seen: {} }, tags = {}, k;
-    var fs = [loc.log, loc.stat, loc.full].concat(Object.keys(loc.lists).map(function (y) { return loc.lists[y]; })).filter(Boolean);
-    var sig = fs.map(function (f) { return f.id + f.eTag; }).join('|');
-    if (cache && cache.sig === sig) return cache;
-    var sb = await open((await D.read(loc.stat.id)).buf);
-    o.who = MV.names(sb, MV.T_WHO).filter(function (x) { return x.name !== '혼자'; }); o.branches = MV.names(sb, MV.T_TH);
-    var bn = o.branches.map(function (x) { return x.name; });
-    function addTheater(t, w, d) {
-      if (!t) return; t = String(t).trim().replace(/GCV|CVG/g, 'CGV').replace(/\s+/g, ' ');
-      var b = MV.matchBranch(t, bn), h = MV.splitHall(t), nm = b && h.hall && MV.sq(t).indexOf(MV.sq(b)) === 0 ? b + ' ' + h.hall : t, q = MV.sq(nm);
-      var x = o.theaters[q] || (o.theaters[q] = { n: 0, w: 0, name: nm }); x.n++; x.w += w;
+
+  /* ── 전체 읽기: 파일마다 필요한 것만 뽑아 두고, 바뀐 파일만 다시 읽음 ── */
+  function pad(n) { return ('0' + n).slice(-2); }
+  async function pullLog(id) {
+    var b = await open((await D.read(id)).buf), c = MV.logCols(b), e = MV.logLast(b, c), o = [];
+    for (var r = 2; r <= e; r++) {
+      var tv = b.get(r, c.time), rate = b.get(r, c.rate);
+      o.push([Number(b.get(r, c.no)), MV.parseLogDate(b.get(r, c.date)), String(b.get(r, c.title)).trim(), String(b.get(r, c.theater) || '').trim(), String(b.get(r, c.who) || '').trim(),
+        typeof tv === 'number' ? Math.round(tv * 1440) : tv ? String(tv).trim() : null, typeof rate === 'number' ? rate : null, b.get(r, c.review) || '']);
     }
-    function see(t, d) { var q = MV.titleKey(t); if (q && (!o.seen[q] || o.seen[q] < d)) o.seen[q] = d; }
-    async function log(f, w) { var b = await open((await D.read(f.id)).buf), c = MV.logCols(b), e = MV.logLast(b, c); for (var r = 2; r <= e; r++) { var d = MV.parseLogDate(b.get(r, c.date)); addTheater(b.get(r, c.theater), w); see(String(b.get(r, c.title)).replace(/^\((외|방|단|기타)\)\s*/, '').replace(/\s*\([^)]*\)\s*$/, ''), d); } }
-    await log(loc.log, 3); if (loc.full) await log(loc.full, 1);
-    for (k of Object.keys(loc.lists).sort()) {
-      var b = await open((await D.read(loc.lists[k].id)).buf), c = MV.listCols(b), e = MV.listLast(b, c);
-      for (var r = 2; r <= e; r++) {
-        var v = String(b.get(r, c.via) || '').trim(), m = MV.md(b.get(r, c.date)); if (!v) continue;
-        see(b.get(r, c.title), m ? k + '-' + ('0' + Math.floor(m / 100)).slice(-2) + '-' + ('0' + m % 100).slice(-2) : k);
-        if (!o.theaters[MV.sq(v)] && !MV.matchBranch(v, bn) && !/CGV|메가박스|롯데시네마/i.test(v)) { var vk = MV.sq(v), vo = o.vias[vk] || (o.vias[vk] = { n: 0, name: v }); vo.n += k === Object.keys(loc.lists).sort().pop() ? 3 : 1; vo.name = v; }
-      }
-    }
-    bn.forEach(function (n) { if (!o.theaters[MV.sq(n)]) o.theaters[MV.sq(n)] = { n: 0, w: 0, name: n }; });
-    return { sig: sig, theaters: Object.keys(o.theaters).map(function (q) { return o.theaters[q]; }).sort(function (a, b) { return b.w - a.w; }),
-      who: o.who, branches: bn, vias: Object.keys(o.vias).map(function (q) { return o.vias[q]; }).sort(function (a, b) { return b.n - a.n; }).map(function (x) { return x.name; }), seen: o.seen };
+    return o;
   }
-  window.MV_STORE = { plan: plan, commit: commit, journal: journal, saveJournal: saveJournal, loadNames: loadNames };
+  async function pullList(id) {
+    var b = await open((await D.read(id)).buf), c = MV.listCols(b), e = MV.listLast(b, c), o = [];
+    for (var r = 2; r <= e; r++) { var m = MV.md(b.get(r, c.date)), rt = b.get(r, c.rate); o.push([m, String(b.get(r, c.title)).trim(), b.get(r, c.year), String(b.get(r, c.via) || '').trim(), typeof rt === 'number' ? rt : null, b.get(r, c.again) ? 1 : 0, c.review ? b.get(r, c.review) || '' : '']); }
+    return o;
+  }
+  async function pullStat(id) { return MV.readStat(await open((await D.read(id)).buf)); }
+  function stars(v) { v = String(v || ''); var n = parseFloat(v); if (!isNaN(n)) return n > 0 && n <= 5 ? n : null; n = (v.match(/★/g) || []).length + (v.match(/☆|½/g) || []).length * 0.5; return n || null; }
+  async function pullDb() {
+    var j = await D.readJson(CFG.HISTORY_DB), o = []; if (!j) return o;
+    Object.keys(j).sort().forEach(function (d) { (j[d].movies || []).forEach(function (m) { o.push([0, d, String(m.title || '').trim(), m.theater || '', m.people || '', m.time || null, stars(m.rating), m.review || '']); }); });
+    return o;
+  }
+  async function loadFiles(C, force) {
+    var loc = await locate(), n = { v: 2, f: {}, db: C && !force ? C.db : null }, changed = !C, k;
+    async function piece(key, f, fn) {
+      var old = C && C.f[key]; if (old && !force && old.id === f.id && old.e === f.eTag) { n.f[key] = old; return; }
+      n.f[key] = { id: f.id, e: f.eTag, d: await fn(f.id) }; changed = true;
+    }
+    await Promise.all([piece('stat', loc.stat, pullStat), piece('log', loc.log, pullLog), loc.full ? piece('full', loc.full, pullLog) : null].concat(Object.keys(loc.lists).map(function (y) { return piece('l' + y, loc.lists[y], pullList); })).filter(Boolean));
+    if (C) for (k in C.f) if (!n.f[k]) changed = true;
+    return changed ? n : C;
+  }
+  async function loadDb(C) { return Object.assign({}, C, { db: await pullDb() }); }
+
+  function cleanTitle(t) { return t.replace(/^\((외|방|단|기타)\)\s*/, ''); }
+  function keyOf(t) { var c = cleanTitle(t), k = MV.titleKey(c.replace(/\s*\([^)]*\)\s*/g, ' ')); return k || MV.titleKey(c); }
+  /* 같은 날 기록 가운데 같은 영화 찾기 */
+  function pick(day, key, place, tk, pk) {
+    if (!day) return null; var a = day.filter(function (x) { return keyOf(x[tk]) === key; });
+    if (!a.length) a = day.filter(function (x) { var q = keyOf(x[tk]); return q.slice(0, 4) === key.slice(0, 4) || q.indexOf(key) >= 0 || key.indexOf(q) >= 0; });
+    if (!a.length) { a = day.filter(function (x) { return MV.sq(x[pk]) === MV.sq(place); }); if (a.length !== 1) a = []; }
+    return a.filter(function (x) { return MV.sq(x[pk]) === MV.sq(place); })[0] || a[0] || null;
+  }
+  function group(rows, i) { var g = {}; rows.forEach(function (r) { (g[r[i]] = g[r[i]] || []).push(r); }); return g; }
+
+  /* 뽑아 둔 것으로 목록, 통계, 자동완성 이름 만들기 */
+  function build(C) {
+    var st = C.f.stat.d, bn = st.th.map(function (x) { return x[0]; }), wn = st.who.map(function (x) { return x[0]; }), log = C.f.log.d, first = log[0][0], base = [], lib = [], years = [], k;
+    if (C.f.full) base = C.f.full.d.filter(function (r) { return r[0] < first; }); else if (C.db) base = C.db.filter(function (r) { return r[1] < log[0][1]; });
+    var all = base.concat(log), dbDay = group(C.db || [], 1), listDay = {}, isTh = {};
+    all.forEach(function (r) { isTh[MV.sq(r[3])] = 1; });
+    for (k in C.f) if (k.charAt(0) === 'l' && k !== 'log') years.push(k.slice(1)); years.sort();
+    function theaterVia(v) { return isTh[MV.sq(v)] || MV.matchBranch(v, bn) || /CGV|메가박스|롯데시네마/i.test(v); }
+    var T = {}, V = {}, seen = {}, homes = [];
+    years.forEach(function (y) { C.f['l' + y].d.forEach(function (r) {
+      if (!r[0]) return; var d = y + '-' + pad(Math.floor(r[0] / 100)) + '-' + pad(r[0] % 100), via = r[3];
+      if (theaterVia(via)) (listDay[d] = listDay[d] || []).push(r);
+      else { homes.push({ k: 'o', d: d, t: r[1], p: via, r: r[4], y: r[2], a: !!r[5], rv: r[6], who: [] });
+        var q = MV.sq(via); if (q) { V[q] = V[q] || { n: 0 }; V[q].n += y === years[years.length - 1] ? 3 : 1; V[q].name = via; } }
+      var s = keyOf(r[1]); if (!seen[s] || seen[s] < d) seen[s] = d;
+    }); });
+    all.forEach(function (r, i) {
+      var key = keyOf(r[2]), l = pick(listDay[r[1]], key, r[3], 1, 3), b = MV.branchOf(r[3], bn), e = { k: 't', no: r[0] || i + 1, d: r[1], t: cleanTitle(r[2]), p: r[3], b: b, r: r[6], rv: r[7], y: l ? l[2] : null, a: !!(l && l[5]) };
+      e.who = MV.whoOf(r[4], wn); e.wt = r[4];
+      var tm = typeof r[5] === 'number' ? { h: Math.floor(r[5] / 60), m: r[5] % 60 } : null; e.tm = tm ? tm.h + '시' + (tm.m ? ' ' + tm.m + '분' : '') : r[5] || '';
+      if (e.r === null && l) e.r = l[4];
+      if (e.r === null || !e.rv) { var h = pick(dbDay[r[1]], key, r[3], 2, 3); if (h) { if (e.r === null && h[6]) { e.r = h[6]; e.br = 1; } if (!e.rv && h[7]) { e.rv = h[7]; e.bv = 1; } } }
+      lib.push(e); if (!seen[key] || seen[key] < r[1]) seen[key] = r[1];
+      var nm = String(r[3]).replace(/GCV|CVG/g, 'CGV').replace(/\s+/g, ' ').trim(), hs = MV.splitHall(nm), full = b && hs.hall && MV.sq(nm).indexOf(MV.sq(b)) === 0 ? b + ' ' + hs.hall : nm, q = MV.sq(full);
+      if (q) { T[q] = T[q] || { n: 0, w: 0, name: full }; T[q].n++; T[q].w += r[0] >= first ? 3 : 1; }
+    });
+    bn.forEach(function (n) { if (!T[MV.sq(n)]) T[MV.sq(n)] = { n: 0, w: 0, name: n }; });
+    lib = lib.concat(homes); lib.forEach(function (e, i) { e.i = i; e.yy = e.d.slice(0, 4); e.f = MV.sq([e.t, e.p, e.wt || '', e.rv].join(' ')); });
+    var vals = function (o) { return Object.keys(o).map(function (q) { return o[q]; }); };
+    return { theaters: vals(T).sort(function (a, b) { return b.w - a.w; }), who: st.who.filter(function (x) { return x[0] !== '혼자'; }).map(function (x) { return { name: x[0], n: x[1] }; }), branches: bn,
+      vias: vals(V).sort(function (a, b) { return b.n - a.n; }).map(function (x) { return x.name; }), seen: seen, lib: lib, stat: st, partial: !base.length };
+  }
+  window.MV_STORE = { plan: plan, commit: commit, journal: journal, saveJournal: saveJournal, loadFiles: loadFiles, loadDb: loadDb, build: build };
 })();

@@ -9,6 +9,9 @@ window.MV_CONFIG = {
   LOG_FOLDER: '다이어리/기타 기록/영화',                  // 극장영화관람일지, 영화영화영화
   LIST_FOLDER: '다이어리/기타 기록/영화 감상 리스트',     // 2026 영화 감상 리스트
 
+  // 역사관 데이터 (일지에 빠진 별점과 단평을 빌려 보여줄 때만 읽음)
+  HISTORY_DB: 'PersonalHistory/data/database.json',
+
   // 저장 전 원본과 앱 기록을 넣어 두는 폴더 (자동으로 만들어짐)
   BACKUP_FOLDER: '영화기록_백업'
 };
