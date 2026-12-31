@@ -82,6 +82,47 @@
   }
 
 
+  /* ── 앱으로 넣은 기록이 세 파일에 그대로 있는지 점검 ──
+     PC의 옛 엑셀이 원드라이브의 새 엑셀을 덮어쓰면 앱이 넣은 줄과 숫자가 사라질 수 있음.
+     통계표는 숫자뿐이라, 일지의 월별·요일별 편수와 견주어 모자란 만큼만 최근 기록부터 찾음 */
+  function like(a, b) { a = MV.titleKey(cleanTitle(String(a))); b = MV.titleKey(b); return a === b || (a.length > 2 && b.length > 2 && (a.indexOf(b) === 0 || b.indexOf(a) === 0)); }
+  function audit(C, recs) {
+    if (!C || !C.f.log || !C.f.stat || !recs || !recs.length) return { items: [], odd: [] };
+    var log = C.f.log.d, items = {}, order = recs.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : (b.at || 0) - (a.at || 0); });
+    function mark(r, k) { (items[r.id] = items[r.id] || { rec: r })[k] = true; }
+    if (!log.length) return { items: [], odd: [] };
+    var all = (C.f.full ? C.f.full.d.filter(function (r) { return r[0] < log[0][0]; }) : []).concat(log).map(function (r) { return r[1]; }), years = {}, odd = [];
+    order.forEach(function (r) {
+      var y = r.date.slice(0, 4), key = +r.date.slice(5, 7) * 100 + +r.date.slice(8, 10), l = C.f['l' + y];
+      if (!l || !l.d.some(function (x) { return x[0] === key && like(x[1], r.title); })) mark(r, 'list');
+      if (r.kind !== 'theater') return; years[y] = 1;
+      if (!log.some(function (x) { return x[1] === r.date && like(x[2], r.title); })) { mark(r, 'log'); all.push(r.date); }
+    });
+    if (C.f.full || +Object.keys(years).sort()[0] > +String(log[0][1]).slice(0, 4)) Object.keys(years).forEach(function (y) {
+      var s = C.f.stat.d.y[y] || { m: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], d: [0, 0, 0, 0, 0, 0, 0] }, m = s.m.map(function (v) { return -v; }), d = s.d.map(function (v) { return -v; });
+      all.forEach(function (x) { if (x && x.slice(0, 4) === y) { m[+x.slice(5, 7) - 1]++; d[MV.dowIdx(x)]++; } });
+      order.forEach(function (r) { if (r.kind !== 'theater' || r.date.slice(0, 4) !== y) return; var a = +r.date.slice(5, 7) - 1, b = MV.dowIdx(r.date); if (m[a] > 0 && d[b] > 0) { m[a]--; d[b]--; mark(r, 'stat'); } });
+      var n = m.reduce(function (a, b) { return a + b; }, 0); if (n) odd.push({ y: y, n: n });
+    });
+    return { items: order.filter(function (r) { return items[r.id]; }).map(function (r) { return items[r.id]; }).reverse(), odd: odd };
+  }
+  /* 고른 기록의 빠진 곳만 채움. 엑셀을 새로 읽어 이미 있는 것은 건너뜀 */
+  async function planFix(items) {
+    var loc = await locate(), files = {}, i, x, r, b, y, key;
+    async function get(k, f) { if (!files[k]) { var q = await D.read(f.id); files[k] = { id: f.id, name: f.key, eTag: q.eTag, orig: q.buf, book: await open(q.buf) }; } return files[k].book; }
+    for (i = 0; i < items.length; i++) {
+      x = items[i]; r = x.rec;
+      if (x.log) { b = await get('log', loc.log); if (!MV.logFind(b, r)) MV.logAdd(b, r); }
+      if (x.stat) MV.statApply(await get('stat', loc.stat), r, 1);
+      if (x.list) {
+        y = r.date.slice(0, 4); key = 'list' + y;
+        if (!files[key] && !loc.lists[y]) { var ys = Object.keys(loc.lists).sort(), last = ys[ys.length - 1]; if (y < last) throw new Error(y + '년 감상 리스트가 없습니다.'); var q2 = await D.read(loc.lists[last].id); files[key] = { id: null, name: loc.lists[last].name.replace(last, y), orig: null, book: MV.listNewYear(await open(q2.buf)) }; }
+        b = files[key] ? files[key].book : await get(key, loc.lists[y]); if (!MV.listFind(b, r)) MV.listAdd(b, r);
+      }
+    }
+    return { files: files };
+  }
+
   /* ── 전체 읽기: 파일마다 필요한 것만 뽑아 두고, 바뀐 파일만 다시 읽음 ── */
   function pad(n) { return ('0' + n).slice(-2); }
   async function pullLog(id) {
@@ -162,5 +203,5 @@
     return { theaters: vals(T).sort(function (a, b) { return b.w - a.w; }), who: st.who.filter(function (x) { return x[0] !== '혼자'; }).map(function (x) { return { name: x[0], n: x[1] }; }), branches: bn,
       vias: vals(V).sort(function (a, b) { return b.n - a.n; }).map(function (x) { return x.name; }), seen: seen, lib: lib, stat: st, partial: !base.length, dbOk: !!(C.db && C.db.length) };
   }
-  window.MV_STORE = { plan: plan, commit: commit, journal: journal, saveJournal: saveJournal, loadFiles: loadFiles, loadDb: loadDb, build: build };
+  window.MV_STORE = { plan: plan, commit: commit, journal: journal, saveJournal: saveJournal, loadFiles: loadFiles, loadDb: loadDb, build: build, audit: audit, planFix: planFix };
 })();

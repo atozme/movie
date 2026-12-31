@@ -357,15 +357,35 @@ button.hb:hover, .vb button:hover, .tiles button:hover { background: var(--chip)
   window.MV_APP = { E: E, data: function () { return N; }, journal: function () { return J; }, connected: function () { return D.connected(); }, edit: edit, tab: tab, reload: function () { toast('엑셀을 다시 읽습니다'); return names(true); } };
 
   /* ── 연결과 대기 목록 ── */
+  /* 앱에서 넣은 기록이 엑셀에서 사라졌는지 (PC의 옛 파일이 덮어쓴 경우) */
+  var lost = null;
+  async function check() { try { var a = P.length || busy || !D.connected() ? null : S.audit(C, J); if (a && (a.items.length || a.odd.length)) { await flush(); J = (await S.journal()).records; store('mv_journal', J); a = S.audit(C, J); } var no = load('mv_nofix', {}); if (a) { a.items = a.items.filter(function (x) { return no[x.rec.id] !== kinds(x); }); a.odd = a.odd.filter(function (x) { return no['y' + x.y] !== x.n; }); } lost = a; } catch (e) { lost = null; if (e.message !== 'OFFLINE') console.warn(e); } banners(); }
+  function kinds(x) { return [x.log ? '극장 일지' : '', x.list ? '감상 리스트' : '', x.stat ? '영화영화영화' : ''].filter(Boolean).join(', '); }
+  function fixSheet(note) {
+    if (!lost) return; var L = lost, h = '<h2>엑셀에서 빠진 기록</h2>' + (note ? '<div class="ban" style="margin:12px 0 0"><span>' + E(note) + '</span></div>' : '');
+    if (L.items.length) h += '<p style="color:var(--sub)">앱에서 저장했는데 지금 엑셀에는 없습니다. PC에 있던 옛 엑셀이 덮어썼을 수 있습니다. 엑셀에서 일부러 지우신 것은 체크를 풀어 주세요.</p><div style="margin:12px 0">' + L.items.map(function (x, i) { return '<label style="display:flex;gap:11px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)"><input type="checkbox" data-fx="' + i + '" checked style="width:22px;height:22px;flex:none;accent-color:var(--accent)"><span><b>' + E(x.rec.title) + '</b> <span style="color:var(--sub)">' + E(x.rec.date.replace(/-/g, '.')) + '</span><br><small style="color:var(--sub)">빠진 곳: ' + kinds(x) + '</small></span></label>'; }).join('') + '</div>';
+    L.odd.forEach(function (o) { h += '<p class="hint" style="margin:8px 0">' + o.y + '년은 이것' + (L.items.length ? ' 말고도' : '은') + ' 영화영화영화가 일지보다 ' + Math.abs(o.n) + '편 ' + (o.n > 0 ? '적습니다' : '많습니다') + '. 앱으로 넣은 영화가 아니라서 자동으로 고치지 않습니다.</p>'; });
+    layer(h + (L.items.length ? '<button class="main" data-x="ok">체크한 것 다시 넣기</button>' : '') + '<button class="plain" data-x="close">나중에</button><button class="plain" data-x="no">그대로 두고 알리지 않기</button>');
+    $('#layer').onclick = async function (e) {
+      var b = e.target.closest('[data-x]'); if (!b || b.disabled) return; if (b.dataset.x === 'close') return layer('');
+      if (b.dataset.x === 'no') { var no = load('mv_nofix', {}); L.items.forEach(function (x) { no[x.rec.id] = kinds(x); }); L.odd.forEach(function (o) { no['y' + o.y] = o.n; }); store('mv_nofix', no); layer(''); return check(); }
+      var pick = L.items.filter(function (_, i) { return $('[data-fx="' + i + '"]').checked; }); if (!pick.length) return toast('체크한 영화가 없습니다');
+      b.disabled = true; b.textContent = '다시 넣는 중…'; busy = true; document.querySelectorAll('#layer .plain').forEach(function (x) { x.hidden = true; });
+      try { J = (await S.journal()).records; store('mv_journal', J); use(await S.loadFiles(C)); var now = S.audit(C, J).items, id = function (x) { return x.rec.id + kinds(x); }, ok = pick.filter(function (x) { return now.some(function (y) { return id(y) === id(x); }); }); if (ok.length !== pick.length) { busy = false; check(); return fixSheet('그사이 엑셀이 바뀌어 다시 찾았습니다.'); }
+        await S.commit(await S.planFix(pick)); busy = false; layer(''); toast(pick.length + '편을 다시 넣었습니다'); await names(); }
+      catch (err) { busy = false; layer(''); problem(err.message === 'LOCKED' ? '엑셀 파일이 다른 곳에서 열려 있습니다. PC의 엑셀을 닫고 다시 눌러 주세요.' : err.message === 'CHANGED' ? '그사이 엑셀 파일이 바뀌었습니다. 다시 눌러 주세요.' : say(err)); }
+    };
+  }
   function banners(err) {
     var c = D.connected(), h = '';
     $('#conn').textContent = c ? '연결됨' : '';
     if (!c) h += '<div class="ban"><span>원드라이브에 연결하면 엑셀에 바로 들어갑니다.</span><button data-b="login">연결</button></div>';
     if (err) h += '<div class="ban"><span>' + E(err) + '</span><button data-b="retry">다시</button></div>';
     if (P.length) h += '<div class="ban"><span>대기 중 ' + P.length + '편: ' + E(P.map(function (x) { return (x.n || x.o).title; }).join(', ')) + '</span><button data-b="push">지금 넣기</button></div>';
+    if (c && lost && (lost.items.length || lost.odd.length)) h += '<div class="ban"><span>' + (lost.items.length ? '앱에서 넣은 영화 <b>' + lost.items.length + '편</b>이 엑셀에서 빠져 있습니다.' : '영화영화영화의 편수가 일지와 다릅니다.') + '</span><button data-b="fix">보기</button></div>';
     $('#bans').innerHTML = h;
   }
-  $('#bans').addEventListener('click', function (e) { var b = e.target.closest('[data-b]'); if (!b) return; if (b.dataset.b === 'login') D.login(); else if (b.dataset.b === 'push') push(); else start(); });
+  $('#bans').addEventListener('click', function (e) { var b = e.target.closest('[data-b]'); if (!b) return; if (b.dataset.b === 'login') D.login(); else if (b.dataset.b === 'fix') fixSheet(); else if (b.dataset.b === 'push') push(); else start(); });
   $('#conn').onclick = function () { if (D.connected() && confirm('이 기기에서 원드라이브 연결을 끊을까요?')) { D.logout(); banners(); } };
   var pushing = false;
   async function push() {
@@ -383,14 +403,14 @@ button.hb:hover, .vb button:hover, .tiles button:hover { background: var(--chip)
         var n = await S.loadFiles(C, force); if (n !== C || !N) use(n);
         if (!C.db || !C.db.length) { try { use(await S.loadDb(C)); } catch (e) { if (e.message === 'LOGIN_REQUIRED') throw e; } }   // 빈 별점 채우기. 안 되면 다음에
       } catch (e) { if (e.message === 'LOGIN_REQUIRED') banners(); else if (e.message !== 'OFFLINE') banners(say(e)); else if (force) toast(say(e)); }
-      reading = null;
+      reading = null; if (J.length) check();
     })(); return reading;
   }
   async function start() {
     banners(); if (!D.connected()) return;
     await names(); if (!D.connected()) return;
     await push(); await flush();
-    try { J = (await S.journal()).records; store('mv_journal', J); recent(); } catch (e) { }
+    try { J = (await S.journal()).records; store('mv_journal', J); recent(); check(); } catch (e) { }
   }
   (async function () {
     draw(); recent(); tab(1); var err = null;
