@@ -76,11 +76,18 @@
     var r = await graph('/me/drive/root:/' + enc(path) + ':/content' + (noReplace ? '?@microsoft.graph.conflictBehavior=fail' : ''), { method: 'PUT', body: data, type: type || XLSX });
     if (!r.ok) throw fail(r, path.split('/').pop()); return r.json();
   }
+  /* 파일을 다른 폴더(또는 이름)로 옮김. 내용은 건드리지 않음 */
+  async function move(id, dir, name, label) {
+    var r = await graph('/me/drive/items/' + id, { method: 'PATCH', type: 'application/json', body: JSON.stringify({ parentReference: { id: dir }, name: name }) });
+    if (!r.ok) throw Object.assign(fail(r, label || name), { taken: r.status === 409 }); return r.json();
+  }
+  async function at(dir, name) { var r = await graph('/me/drive/items/' + dir + ':/' + encodeURIComponent(name)); if (r.status === 404) return null; if (!r.ok) throw new Error('파일 정보를 읽지 못했습니다 (' + r.status + ')'); return r.json(); }
+  async function dir(path) { var r = await graph('/me/drive/root:/' + enc(path)); if (!r.ok) throw new Error('「' + path + '」 폴더를 읽지 못했습니다 (' + r.status + ')'); return (await r.json()).id; }
   async function readJson(path) {
     var r = await graph('/me/drive/root:/' + enc(path)); if (r.status === 404) return null; if (!r.ok) throw new Error('앱 기록을 읽지 못했습니다 (' + r.status + ')');
     var f = await read((await r.json()).id); return JSON.parse(new TextDecoder().decode(f.buf));
   }
   async function del(id) { var r = await graph('/me/drive/items/' + id, { method: 'DELETE' }); if (!r.ok && r.status !== 404) throw new Error('파일을 지우지 못했습니다 (' + r.status + ')'); }
-  window.MV_DRIVE = { login: login, finishLogin: finishLogin, connected: function () { return !!saved(); }, folder: folder, meta: meta, read: read, write: write, writePath: writePath, readJson: readJson, del: del,
+  window.MV_DRIVE = { login: login, finishLogin: finishLogin, connected: function () { return !!saved(); }, folder: folder, meta: meta, read: read, write: write, writePath: writePath, readJson: readJson, del: del, move: move, at: at, dir: dir,
     logout: function () { localStorage.removeItem(LS); } };
 })();

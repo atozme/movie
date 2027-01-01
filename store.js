@@ -10,6 +10,7 @@
     throw new Error(what + ' 파일이 ' + m.length + '개 있습니다. 하나만 남겨 주세요: ' + m.map(function (f) { return f.key; }).join(', '));
   }
   async function locate() {
+    await mend();
     var a = await D.folder(CFG.LOG_FOLDER), b = await D.folder(CFG.LIST_FOLDER), lists = {};
     var full = a.filter(function (f) { return /^극장영화관람일지.*통합.*\.xlsx$/i.test(f.key.replace(/[\s_]/g, '')); })[0] || null;
     b.forEach(function (f) { var m = f.key.replace(/[\s_]/g, '').match(/^(\d{4})영화감상리스트\.xlsx$/i); if (m) { if (lists[m[1]]) throw new Error(m[1] + ' 감상 리스트 파일이 두 개 있습니다. 하나만 남겨 주세요.'); lists[m[1]] = f; } });
@@ -53,24 +54,73 @@
     return { files: files, info: info, oldRec: oldRec, newRec: newRec };
   }
 
-  async function commit(p) {
-    var keys = Object.keys(p.files), done = [], st = stamp(), i, f;
+  /* 저장: 있던 파일 위에 덮어쓰지 않고, 새 파일을 다 올린 뒤 자리를 바꿉니다.
+     PC의 원드라이브가 덮어쓴 엑셀을 못 받아 가는 일이 있어서입니다. 있던 파일은 백업 폴더로 옮겨집니다. */
+  var SK = 'mv_swap', chain = Promise.resolve();
+  function alone(fn) {
+    if (navigator.locks && navigator.locks.request) return navigator.locks.request(SK, fn);
+    var r = chain.then(fn); chain = r.catch(function () { }); return r;
+  }
+  function note(v) { if (v) localStorage.setItem(SK, JSON.stringify(v)); else localStorage.removeItem(SK); }
+  async function where(id) { try { return (await D.meta(id)).parentReference.id; } catch (e) { if (/\(404\)/.test(e.message)) return null; throw e; } }
+  async function place(id, w, tag) {                       // 그 자리에 PC가 옛 파일을 다시 올려놨으면 백업 폴더로 치우고 놓음
+    for (var n = 0; ; n++) {
+      try { return await D.move(id, w.dir, w.name); }
+      catch (e) {
+        if (!e.taken || n > 2) throw e;
+        var o = await D.at(w.dir, w.name); if (!o) continue; if (o.id === id) return o;
+        await D.move(o.id, w.bdir, w.st + '_' + tag + (n + 1) + '_' + w.name);
+      }
+    }
+  }
+  async function undo(list) {
+    for (var i = list.length - 1; i >= 0; i--) {
+      var w = list[i];
+      if (await where(w.neu) === w.dir) await D.move(w.neu, w.bdir, w.tmp);
+      if (w.old && await where(w.old) === w.bdir) await place(w.old, w, 'PC');
+      await D.del(w.neu);
+    }
+    note(null);
+  }
+  /* 저장하다 앱이 꺼졌거나 인터넷이 끊긴 것이 있으면 마저 정리함 */
+  function mend() {
+    var v = null; try { v = localStorage.getItem(SK); } catch (e) { }
+    if (!v) return Promise.resolve();
+    return alone(async function () {
+      var q = JSON.parse(localStorage.getItem(SK) || 'null'), i; if (!q) return;
+      for (i = 0; i < q.length; i++) if (await where(q[i].neu) !== q[i].dir) return undo(q);
+      note(null);
+    });
+  }
+  function commit(p) { return alone(function () { return swap(p); }); }
+  async function swap(p) {
+    var keys = Object.keys(p.files), st = stamp() + '_' + ('00' + Date.now() % 1000).slice(-3) + Math.random().toString(36).slice(2, 4), day = CFG.BACKUP_FOLDER + '/' + st.slice(0, 8) + '/', q = [], i, f, w, u, m;
+    if (localStorage.getItem(SK)) throw new Error('OFFLINE');                                                             // 앞의 저장이 아직 정리되지 않음
     for (i = 0; i < keys.length; i++) { f = p.files[keys[i]]; f.out = await f.book.save(); await open(f.out); }          // 저장본이 제대로 열리는지 먼저 확인
-    for (i = 0; i < keys.length; i++) { f = p.files[keys[i]]; if (f.id && (await D.meta(f.id)).eTag !== f.eTag) throw new Error('CHANGED'); }
-    for (i = 0; i < keys.length; i++) { f = p.files[keys[i]]; if (f.id) await D.writePath(CFG.BACKUP_FOLDER + '/' + st.slice(0, 8) + '/' + st + '_' + f.name, f.orig); }
     try {
       for (i = 0; i < keys.length; i++) {
         f = p.files[keys[i]];
-        if (f.id) { done.push({ id: f.id, orig: f.orig, name: f.name }); await D.write(f.id, f.out, f.name); }
-        else { var n = await D.writePath(CFG.LIST_FOLDER + '/' + f.name, f.out, null, true); done.push({ id: n.id, orig: null, name: f.name }); }
+        w = { old: f.id || null, tmp: st + '_새것_' + f.name, st: st }; u = await D.writePath(day + w.tmp, f.out);
+        w.neu = u.id; w.bdir = u.parentReference.id; f.w = w; q.push(w);
+      }
+      for (i = 0; i < keys.length; i++) {
+        f = p.files[keys[i]]; if (!f.id) { f.w.dir = await D.dir(CFG.LIST_FOLDER); f.w.name = f.name; continue; }
+        m = await D.meta(f.id); if (m.eTag !== f.eTag) throw new Error('CHANGED');
+        f.w.dir = m.parentReference.id; f.w.name = m.name;
+      }
+    } catch (e) { for (i = 0; i < q.length; i++) { try { await D.del(q[i].neu); } catch (x) { } } throw e; }
+    note(q);
+    try {
+      for (i = 0; i < keys.length; i++) {
+        f = p.files[keys[i]];
+        if (f.id) { await D.move(f.id, f.w.bdir, st + '_' + f.w.name, f.name); await place(f.w.neu, f.w, 'PC'); }
+        else { try { await D.move(f.w.neu, f.w.dir, f.w.name, f.name); } catch (x) { if (x.taken) throw new Error('CHANGED'); throw x; } }      // 새해 리스트 (그사이 다른 기기가 만들었으면 다시 계산)
       }
     } catch (e) {
-      if (e.message === 'LOCKED' && done.length && done[done.length - 1].name === e.file) done.pop();   // 잠긴 파일은 안 바뀌었으니 그대로 둠
-      var bad = [];
-      for (i = done.length - 1; i >= 0; i--) { try { if (done[i].orig) await D.write(done[i].id, done[i].orig, done[i].name); else await D.del(done[i].id); } catch (x) { bad.push(done[i].name); } }
-      if (bad.length) throw new Error('저장하다 끊겨서 ' + bad.join(', ') + '을(를) 되돌리지 못했습니다. 원드라이브 「' + CFG.BACKUP_FOLDER + '/' + st.slice(0, 8) + '」 폴더의 원본으로 바꿔 주세요.');
+      try { await undo(q); } catch (x) { }                 // 못 되돌리면 기록이 남아 있어 다음에 이어서 정리함
       throw e;
     }
+    note(null);
   }
   async function journal() { return (await D.readJson(JFILE)) || { records: [] }; }
   async function saveJournal(oldRec, newRec) {
